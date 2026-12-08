@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { fmt } from "@/lib/calc";
+import CoachChat from "@/components/CoachChat";
 
 const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
@@ -20,30 +21,33 @@ export default function CoachCard({ r, profile, start, end }) {
   const [err, setErr] = useState("");
   const [applied, setApplied] = useState("");
 
+  // Everything the coach knows about you and your week (used by the analysis and the chat)
+  const age = profile?.birth_year ? new Date().getFullYear() - profile.birth_year : null;
+  const data = {
+    profile: {
+      sex: profile?.sex, age, height_cm: profile?.height_cm, weight_kg: r.wEnd,
+      activity_level: profile?.activity_level, goal: profile?.goal,
+      current_calorie_target: Math.round(r.stats.target || 0) || null,
+      current_protein_target: Math.round(r.stats.protein || 0) || null,
+      maintenance_kcal: Math.round(r.stats.tdee || 0) || null,
+    },
+    week: {
+      dates: `${iso(start)} to ${iso(end)}`,
+      workouts: r.workouts, prev_workouts: r.prevWorkouts, sets: r.sets, volume_kg: Math.round(r.volume),
+      prev_volume_kg: Math.round(r.prevVolume), new_prs: r.prs.map((p) => p.name),
+      food_days_logged: r.foodDays, avg_kcal: r.avgKcal && Math.round(r.avgKcal), avg_protein_g: r.avgProt && Math.round(r.avgProt),
+      total_steps: r.totalSteps, days_10k: r.goalDays,
+      weight_change_kg: r.weightChange, weight_history: r.weights,
+    },
+  };
+
   async function run(force) {
     if (!force) { try { const cached = JSON.parse(localStorage.getItem(key) || "null"); if (cached) return setC(cached); } catch {} }
     setBusy(true); setErr("");
     try {
-      const age = profile?.birth_year ? new Date().getFullYear() - profile.birth_year : null;
       const res = await fetch("/api/coach", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          profile: {
-            sex: profile?.sex, age, height_cm: profile?.height_cm, weight_kg: r.wEnd,
-            activity_level: profile?.activity_level, goal: profile?.goal,
-            current_calorie_target: Math.round(r.stats.target || 0) || null,
-            current_protein_target: Math.round(r.stats.protein || 0) || null,
-            maintenance_kcal: Math.round(r.stats.tdee || 0) || null,
-          },
-          week: {
-            dates: `${iso(start)} to ${iso(end)}`,
-            workouts: r.workouts, prev_workouts: r.prevWorkouts, sets: r.sets, volume_kg: Math.round(r.volume),
-            prev_volume_kg: Math.round(r.prevVolume), new_prs: r.prs.map((p) => p.name),
-            food_days_logged: r.foodDays, avg_kcal: r.avgKcal && Math.round(r.avgKcal), avg_protein_g: r.avgProt && Math.round(r.avgProt),
-            total_steps: r.totalSteps, days_10k: r.goalDays,
-            weight_change_kg: r.weightChange, weight_history: r.weights,
-          },
-        }),
+        body: JSON.stringify(data),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "AI coach failed");
@@ -92,6 +96,7 @@ export default function CoachCard({ r, profile, start, end }) {
           <p className="muted small" style={{ marginBottom: 0 }}>AI suggestions are general guidance, not medical advice.</p>
         </>
       )}
+      <CoachChat context={{ ...data, coach_summary: c?.summary || null }} storageKey={`smash-coach-chat-${iso(end)}`} />
     </div>
   );
 }
