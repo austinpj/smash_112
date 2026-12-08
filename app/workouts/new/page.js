@@ -6,6 +6,7 @@ import { setCalories, fmt, todayISO } from "@/lib/calc";
 import { RepeatCard, PRToast, WORKOUT_CSS, loadHistory, checkPR, bestIncluding, pickHype } from "@/components/WorkoutExtras";
 import ExerciseCard from "@/components/ExerciseCard";
 import useDragReorder from "@/components/useDragReorder";
+import WorkoutAI from "@/components/WorkoutAI";
 
 const emptySet = () => ({ reps: "", weight_kg: "", minutes: "", distance_km: "" });
 const DRAFT_KEY = "smash-workout-draft";
@@ -332,7 +333,9 @@ export default function NewWorkout() {
           onRemove={() => removeEntry(i)} onAddSet={() => addSet(i)}
           onSet={(j, field, v) => updateSet(i, j, field, v)} onRemoveSet={(j) => removeSet(i, j)} onDone={(j) => celebrate(i, j)} />
       ))}
-
+      <WorkoutAI exercises={exercises} weight={weight} entries={entries} userId={userId}
+        onAdd={(list) => setEntries((cur) => [...cur, ...list])}
+        onNewExercise={(ex) => setExercises((cur) => [...cur, ex])} />
       <div className="card">
         <div className="field">
           <label>Notes</label>
